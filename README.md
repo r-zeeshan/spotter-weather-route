@@ -67,6 +67,21 @@ The UI shows which of these decided the recommendation.
 - **Selected route:** drawn in segments colored by checkpoint risk. The other routes are drawn dashed.
 - **Checkpoints:** click one for its ETA, wind/gust, rain, snow, temperature, the level for each factor, and which factor set the overall level.
 
+## Demo storm
+
+Real weather is often calm, which leaves every route green and hides the risk logic. The **Weather → Demo storm** toggle adds a synthetic storm cell on top of the real forecast. It is placed where the fastest route's truck will be about 45% into the trip, and it drifts east-northeast over the hours. Its core reaches No Travel wind and heavy rain, or snow below freezing. Everything after that is the normal pipeline: the same risk rules, load rules, ranking and heatmap. The toggle is labelled in the UI, and `scenario` is echoed in the response, so it can't be mistaken for a real forecast. Try Denver → Chicago at 20,000 lb and then 45,000 lb to see the load rules change the outcome.
+
+## Design decisions
+
+- **Forecast at the ETA, not now:** each checkpoint reads the forecast hour in which the truck actually reaches it. One batched hourly window covers the whole trip, so this costs nothing extra.
+- **Open-Meteo for weather:** free, keyless, hourly to 15 days, and many locations per request. A plan's weather is a few HTTP calls, not hundreds.
+- **Generated detours:** ORS only offers alternatives under ~100 km. Longer trips get detours through a waypoint pushed sideways from the midpoint. A detour is dropped if it is absurdly long, duplicates a kept route, or mostly rides a kept route with a small wiggle (over 80% shared corridor).
+- **The slider never refetches:** the response carries all 49 hourly risk levels per heatmap cell. Moving the slider changes one paint expression on the GPU layer, so playback stays at 60 fps.
+- **Server-only key, cached and throttled:** every plan spends third-party quota, so plans are cached by input, forecasts and geocodes are cached separately, and each client is rate-limited.
+- **Ranking is explainable:** the reason line names the first criterion that separates the winner from each other route, in the brief's order.
+
+With more time: hours-of-service breaks in the ETAs, Redis instead of the in-process cache so it can scale beyond one worker, and showing times in each checkpoint's own time zone. Times are currently shown in the viewer's zone.
+
 ## Security
 
 - **API key:** the ORS key lives only in the backend environment (`.env` locally, Railway's env vars when deployed). The browser never calls ORS, and the key never appears in the frontend bundle or in any API response. `.env` is gitignored.
@@ -121,4 +136,6 @@ frontend/src/components/  TripForm, PlaceInput, RouteList, MapView, ForecastSlid
 - **ETAs:** these are pure drive time from ORS. Rest breaks and hours-of-service rules aren't modelled.
 - **Heatmap grid:** cells are on a 0.5° grid (about 35 mi), capped at 150 cells. This keeps the response small (about 20 KB gzipped for a 1,000-mile trip) and stays well inside Open-Meteo's free per-minute limit. Checkpoints give the exact values.
 - **Caching:** in-process, in a single gunicorn worker with 8 threads, so every request shares one cache. Whole plans are kept 10 minutes, forecasts 30 minutes, geocodes 24 hours.
+- **Times:** shown in the viewer's browser time zone and labelled as such.
+- **Hosting:** Railway Free in US East. Idle services sleep, so the first request after a quiet spell takes a few extra seconds.
 - **Open-Meteo free tier:** it allows about 600 locations a minute, shared across all users of the deployed app. A plan uses roughly 150–250.
