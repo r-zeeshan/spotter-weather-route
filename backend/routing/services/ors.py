@@ -62,6 +62,9 @@ def geocode(text: str) -> list[dict]:
     return out
 
 
+SNAP_M = 5000  # ~3 mi
+
+
 def _directions(points: list[LonLat], load_lbs: float, alternatives: bool) -> list[RawRoute]:
     body: dict = {
         "coordinates": [list(p) for p in points],
@@ -73,11 +76,10 @@ def _directions(points: list[LonLat], load_lbs: float, alternatives: bool) -> li
             "profile_params": {"restrictions": {"weight": round(load_lbs / LBS_PER_TONNE + 15, 1)}},
         },
     }
-    if len(points) > 2:
-        # Detour waypoints are arbitrary points in open country: let them snap
-        # to the nearest road at any distance (-1), but keep the real
-        # origin/destination at ORS's default 350 m.
-        body["radiuses"] = [350] + [-1] * (len(points) - 2) + [350]
+    # City-level picks (a geocoded centroid) can sit far from any road a truck
+    # may use, so origin/destination snap within SNAP_M. Detour waypoints are
+    # arbitrary points in open country and may snap at any distance (-1).
+    body["radiuses"] = [SNAP_M] + [-1] * (len(points) - 2) + [SNAP_M]
     if alternatives:
         body["alternative_routes"] = {"target_count": 3, "weight_factor": 1.6, "share_factor": 0.6}
     resp = requests.post(f"{ROUTING_BASE}/v2/directions/driving-hgv/geojson", json=body, headers=_headers(), timeout=TIMEOUT)
@@ -111,18 +113,20 @@ def _too_similar(a: RawRoute, b: RawRoute) -> bool:
     return haversine_mi(ma, mb) < 5
 
 
-_CELL = 0.04  # ~2.5 mi grid for corridor overlap
+def _cell_deg(straight_mi: float) -> float:
+    """Corridor grid for overlap checks: ~2.5 mi on long trips, finer on short ones."""
+    return min(max(straight_mi / 25000, 0.004), 0.04)
 
 
-def _cells(route: RawRoute) -> set[tuple[int, int]]:
-    return {(round(lon / _CELL), round(lat / _CELL)) for lon, lat in route.coords}
+def _cells(route: RawRoute, cell: float) -> set[tuple[int, int]]:
+    return {(round(lon / cell), round(lat / cell)) for lon, lat in route.coords}
 
 
-def _shared_fraction(cand: RawRoute, kept_cells: set[tuple[int, int]]) -> float:
+def _shared_fraction(cand: RawRoute, kept_cells: set[tuple[int, int]], cell: float) -> float:
     """Share of the candidate's vertices lying on (or right next to) a kept route."""
     near = 0
     for lon, lat in cand.coords:
-        x, y = round(lon / _CELL), round(lat / _CELL)
+        x, y = round(lon / cell), round(lat / cell)
         if any((x + dx, y + dy) in kept_cells for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
             near += 1
     return near / max(len(cand.coords), 1)
@@ -169,7 +173,8 @@ def get_routes(origin: LonLat, dest: LonLat, load_lbs: float, want: int = 3) -> 
                     continue
                 # A detour that mostly rides an existing route with a small
                 # wiggle (waypoint snapped onto a side road) isn't a real choice.
-                if any(_shared_fraction(cand, _cells(r)) > 0.8 for r in routes):
+                cell = _cell_deg(straight)
+                if any(_shared_fraction(cand, _cells(r, cell), cell) > 0.8 for r in routes):
                     continue
                 cand.via = "detour"
                 routes.append(cand)

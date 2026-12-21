@@ -141,8 +141,8 @@ def test_detour_that_rides_existing_route_counts_as_shared():
     main = RawRoute(coords=[(-100 + i * 0.01, 40.0) for i in range(500)], distance_mi=0, duration_s=0, steps=[], via="detour")
     wiggle = RawRoute(coords=main.coords[:200] + [(-98, 40.3)] + main.coords[200:], distance_mi=0, duration_s=0, steps=[], via="detour")
     other = RawRoute(coords=[(-100 + i * 0.01, 41.0) for i in range(500)], distance_mi=0, duration_s=0, steps=[], via="detour")
-    assert _shared_fraction(wiggle, _cells(main)) > 0.8
-    assert _shared_fraction(other, _cells(main)) == 0
+    assert _shared_fraction(wiggle, _cells(main, 0.04), 0.04) > 0.8
+    assert _shared_fraction(other, _cells(main, 0.04), 0.04) == 0
 
 
 def test_storm_peaks_at_centre_and_leaves_far_points_alone():
