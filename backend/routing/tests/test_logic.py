@@ -143,3 +143,13 @@ def test_detour_that_rides_existing_route_counts_as_shared():
     other = RawRoute(coords=[(-100 + i * 0.01, 41.0) for i in range(500)], distance_mi=0, duration_s=0, steps=[], via="detour")
     assert _shared_fraction(wiggle, _cells(main)) > 0.8
     assert _shared_fraction(other, _cells(main)) == 0
+
+
+def test_storm_peaks_at_centre_and_leaves_far_points_alone():
+    from routing.services import storm
+
+    calm = {"wind": [5.0] * 24, "gust": [8.0] * 24, "rain": [0.0] * 24, "snow": [0.0] * 24, "temp_f": [50.0] * 24}
+    near, far = storm.inject([(40.0, -100.0), (45.0, -80.0)], [calm, calm], (40.0, -100.0), peak_h=10)
+    assert near["wind"][10] >= 55 and near["rain"][10] > 1.0  # No Travel at the core
+    assert far == calm
+    assert calm["wind"][10] == 5.0  # cached input not mutated

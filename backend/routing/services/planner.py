@@ -13,6 +13,7 @@ from .geo import Sample, cumulative_miles, sample_route, simplify, vertex_times
 from .ors import RawRoute, get_routes
 from .recommend import explain, rank, score_route
 from .risk import Conditions, assess
+from . import storm
 from .weather import floor_hour, hourly_series
 
 HEATMAP_HOURS = 49  # 0..48 inclusive
@@ -59,7 +60,9 @@ def _corridor_points(routes: list[RawRoute]) -> list[tuple[float, float]]:
     return pts  # (lat, lon)
 
 
-def build_plan(origin: dict, dest: dict, departure: datetime, load_lbs: float, interval_mi: float) -> dict:
+def build_plan(
+    origin: dict, dest: dict, departure: datetime, load_lbs: float, interval_mi: float, scenario: str = "live"
+) -> dict:
     o, d = (origin["lon"], origin["lat"]), (dest["lon"], dest["lat"])
     raw = get_routes(o, d, load_lbs)
 
@@ -75,6 +78,12 @@ def build_plan(origin: dict, dest: dict, departure: datetime, load_lbs: float, i
     heat_pts = _corridor_points(raw)
     cp_pts = [(s.lat, s.lon) for _, samples in per_route for s in samples]
     series = hourly_series(cp_pts + heat_pts, start, hours)
+    if scenario == "storm":
+        # Centre the storm on the fastest route, 45% of the way in time.
+        r0, samples0 = per_route[0]
+        at = samples0[min(range(len(samples0)), key=lambda k: abs(samples0[k].seconds - 0.45 * r0.duration_s))]
+        peak_h = (departure - start).total_seconds() / 3600 + at.seconds / 3600
+        series = storm.inject(cp_pts + heat_pts, series, (at.lat, at.lon), peak_h)
     cp_series, heat_series = series[: len(cp_pts)], series[len(cp_pts) :]
 
     routes_out, scores, i = [], [], 0
@@ -140,6 +149,7 @@ def build_plan(origin: dict, dest: dict, departure: datetime, load_lbs: float, i
         "departure": departure.isoformat(),
         "forecast_start": start.isoformat(),
         "load_lbs": load_lbs,
+        "scenario": scenario,
         "interval_miles": interval_mi,
         "routes": routes_out,
         "recommended": best,

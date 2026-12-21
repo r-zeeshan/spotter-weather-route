@@ -26,6 +26,8 @@ class PlanRequestSerializer(serializers.Serializer):
     departure = serializers.DateTimeField(default_timezone=timezone.utc)
     load_lbs = serializers.FloatField(min_value=0, max_value=200_000)
     interval_miles = serializers.ChoiceField(choices=[10, 25, 50], default=25)
+    # "storm" overlays a synthetic storm on the real forecast (see services/storm.py).
+    scenario = serializers.ChoiceField(choices=["live", "storm"], default="live")
 
     def validate(self, data):
         o, d = data["origin"], data["destination"]
@@ -65,7 +67,7 @@ class PlanView(APIView):
             [
                 round(v["origin"]["lat"], 4), round(v["origin"]["lon"], 4),
                 round(v["destination"]["lat"], 4), round(v["destination"]["lon"], 4),
-                v["departure"].strftime("%Y%m%d%H%M"), v["load_lbs"], v["interval_miles"],
+                v["departure"].strftime("%Y%m%d%H%M"), v["load_lbs"], v["interval_miles"], v["scenario"],
             ]
         )
         key = "plan:" + hashlib.sha256(fingerprint.encode()).hexdigest()
@@ -73,7 +75,7 @@ class PlanView(APIView):
             return Response(hit)
 
         try:
-            plan = build_plan(v["origin"], v["destination"], v["departure"], v["load_lbs"], float(v["interval_miles"]))
+            plan = build_plan(v["origin"], v["destination"], v["departure"], v["load_lbs"], float(v["interval_miles"]), v["scenario"])
         except (RoutingError, WeatherError) as e:
             return Response({"detail": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
         cache.set(key, plan, PLAN_CACHE_SECONDS)
