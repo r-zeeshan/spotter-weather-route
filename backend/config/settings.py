@@ -55,10 +55,8 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "UNAUTHENTICATED_USER": None,
     # Every plan spends third-party quota (ORS + Open-Meteo): throttle per IP.
-    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_CLASSES": ["routing.throttling.ClientIPThrottle"],
     "DEFAULT_THROTTLE_RATES": {"plan": "12/min", "geocode": "90/min"},
-    # Behind Railway's proxy: take the client IP from X-Forwarded-For, not the proxy.
-    "NUM_PROXIES": 0 if DEBUG else 1,
 }
 
 # Small JSON bodies only.

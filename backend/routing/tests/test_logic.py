@@ -122,3 +122,14 @@ def test_simplify_keeps_shape_endpoints():
     assert simplify(straight, 0.001) == [straight[0], straight[-1]]
     corner = [(0, 0), (1, 0.0001), (2, 0), (2, 1)]
     assert simplify(corner, 0.001) == [(0, 0), (2, 0), (2, 1)]
+
+
+def test_throttle_uses_real_ip_header():
+    from rest_framework.test import APIRequestFactory
+
+    from routing.throttling import ClientIPThrottle
+
+    f = APIRequestFactory()
+    t = ClientIPThrottle()
+    assert t.get_ident(f.get("/", HTTP_X_REAL_IP="9.9.9.9", HTTP_X_FORWARDED_FOR="9.9.9.9, 10.0.0.7")) == "9.9.9.9"
+    assert t.get_ident(f.get("/", REMOTE_ADDR="127.0.0.1")) == "127.0.0.1"

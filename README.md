@@ -70,7 +70,7 @@ The UI shows which of these decided the recommendation.
 ## Security
 
 - **API key:** the ORS key lives only in the backend environment (`.env` locally, Railway's env vars when deployed). The browser never calls ORS, and the key never appears in the frontend bundle or in any API response. `.env` is gitignored.
-- **Abuse:** every plan spends third-party quota, so the API is rate-limited per client IP: 12 plans a minute and 90 geocode lookups a minute. On Railway, the client IP is read from `X-Forwarded-For`.
+- **Abuse:** every plan spends third-party quota, so the API is rate-limited per client IP: 12 plans a minute and 90 geocode lookups a minute. On Railway, the client IP comes from the `X-Real-IP` header that Railway's edge sets; `X-Forwarded-For` ends in a different edge node per request, so it can't be used.
 - **Input:** request bodies are limited to 16 KB. All input is validated: coordinates, load between 0 and 200,000 lb, interval limited to 10, 25 or 50, and origin must differ from destination. Upstream errors come back as clean 502 messages.
 - **Production settings:** `DEBUG` is off unless explicitly enabled, and the app refuses to start without `DJANGO_SECRET_KEY`. CORS allows only the exact frontend origins configured; there are no wildcards. The API redirects to HTTPS, sends HSTS, nosniff and `X-Frame-Options: DENY`, and allows only GET, POST and OPTIONS.
 - **Warnings that don't apply:** `manage.py check --deploy` gives three. W003 asks for CSRF middleware, but the API has no cookies or sessions. W005 and W021 are HSTS subdomain/preload settings for a domain we'd own, but the API runs on `up.railway.app`.
