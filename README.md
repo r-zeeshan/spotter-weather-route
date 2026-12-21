@@ -2,7 +2,7 @@
 
 A React + Django app that compares three truck routes between two places. It checks the forecast at every checkpoint for the hour the truck will actually be there, applies the risk and load rules, and recommends the safest route. A weather heatmap along the trip corridor has a 0–48 hour forecast slider.
 
-**Live app:** _TBD_ · **API:** _TBD_ · **Walkthrough:** _TBD_
+**Live app:** https://weather-web-production-f88c5400.up.railway.app · **API:** https://weather-api-production-68a1ed49.up.railway.app/api/health/ · **Walkthrough:** _TBD_
 
 ## How it works
 
