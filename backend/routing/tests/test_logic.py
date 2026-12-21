@@ -133,3 +133,13 @@ def test_throttle_uses_real_ip_header():
     t = ClientIPThrottle()
     assert t.get_ident(f.get("/", HTTP_X_REAL_IP="9.9.9.9", HTTP_X_FORWARDED_FOR="9.9.9.9, 10.0.0.7")) == "9.9.9.9"
     assert t.get_ident(f.get("/", REMOTE_ADDR="127.0.0.1")) == "127.0.0.1"
+
+
+def test_detour_that_rides_existing_route_counts_as_shared():
+    from routing.services.ors import RawRoute, _cells, _shared_fraction
+
+    main = RawRoute(coords=[(-100 + i * 0.01, 40.0) for i in range(500)], distance_mi=0, duration_s=0, steps=[], via="detour")
+    wiggle = RawRoute(coords=main.coords[:200] + [(-98, 40.3)] + main.coords[200:], distance_mi=0, duration_s=0, steps=[], via="detour")
+    other = RawRoute(coords=[(-100 + i * 0.01, 41.0) for i in range(500)], distance_mi=0, duration_s=0, steps=[], via="detour")
+    assert _shared_fraction(wiggle, _cells(main)) > 0.8
+    assert _shared_fraction(other, _cells(main)) == 0

@@ -111,6 +111,23 @@ def _too_similar(a: RawRoute, b: RawRoute) -> bool:
     return haversine_mi(ma, mb) < 5
 
 
+_CELL = 0.04  # ~2.5 mi grid for corridor overlap
+
+
+def _cells(route: RawRoute) -> set[tuple[int, int]]:
+    return {(round(lon / _CELL), round(lat / _CELL)) for lon, lat in route.coords}
+
+
+def _shared_fraction(cand: RawRoute, kept_cells: set[tuple[int, int]]) -> float:
+    """Share of the candidate's vertices lying on (or right next to) a kept route."""
+    near = 0
+    for lon, lat in cand.coords:
+        x, y = round(lon / _CELL), round(lat / _CELL)
+        if any((x + dx, y + dy) in kept_cells for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+            near += 1
+    return near / max(len(cand.coords), 1)
+
+
 def get_routes(origin: LonLat, dest: LonLat, load_lbs: float, want: int = 3) -> list[RawRoute]:
     straight = haversine_mi(origin, dest)
     routes: list[RawRoute] = []
@@ -149,6 +166,10 @@ def get_routes(origin: LonLat, dest: LonLat, load_lbs: float, want: int = 3) -> 
                 if cand.distance_mi > routes[0].distance_mi * 1.6:
                     continue  # absurd detour, not a real option
                 if any(_too_similar(cand, r) for r in routes):
+                    continue
+                # A detour that mostly rides an existing route with a small
+                # wiggle (waypoint snapped onto a side road) isn't a real choice.
+                if any(_shared_fraction(cand, _cells(r)) > 0.8 for r in routes):
                     continue
                 cand.via = "detour"
                 routes.append(cand)
