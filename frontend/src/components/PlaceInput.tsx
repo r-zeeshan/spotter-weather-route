@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from "react";
+import { geocode } from "../lib/api";
+import type { Place } from "../lib/types";
+
+interface Props {
+  label: string;
+  onChange: (p: Place | null) => void;
+  placeholder?: string;
+}
+
+const DEBOUNCE_MS = 250;
+
+export default function PlaceInput({ label, onChange, placeholder }: Props) {
+  const [text, setText] = useState("");
+  const [options, setOptions] = useState<Place[]>([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const inflight = useRef<AbortController>(undefined);
+
+  // Cancel pending work on unmount.
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      inflight.current?.abort();
+    },
+    [],
+  );
+
+  const search = (q: string) => {
+    clearTimeout(timer.current);
+    inflight.current?.abort();
+    if (q.trim().length < 3) {
+      setOptions([]);
+      setOpen(false);
+      return;
+    }
+    timer.current = setTimeout(() => {
+      const ctrl = new AbortController();
+      inflight.current = ctrl;
+      geocode(q, ctrl.signal)
+        .then((r) => {
+          setOptions(r);
+          setActive(0);
+          setOpen(r.length > 0);
+          setError(null);
+        })
+        .catch((e) => {
+          if (e.name !== "AbortError") setError(e.message);
+        });
+    }, DEBOUNCE_MS);
+  };
+
+  const pick = (p: Place) => {
+    clearTimeout(timer.current);
+    setText(p.label);
+    setOpen(false);
+    onChange(p);
+  };
+
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <div className="combo">
+        <input
+          value={text}
+          placeholder={placeholder}
+          autoComplete="off"
+          onChange={(e) => {
+            setText(e.target.value);
+            onChange(null);
+            search(e.target.value);
+          }}
+          onFocus={() => options.length > 0 && setOpen(true)}
+          onBlur={() => setOpen(false)}
+          onKeyDown={(e) => {
+            if (!open || !options.length) return;
+            if (e.key === "ArrowDown") setActive((a) => Math.min(a + 1, options.length - 1));
+            else if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
+            else if (e.key === "Enter") pick(options[active]);
+            else if (e.key === "Escape") setOpen(false);
+            else return;
+            e.preventDefault();
+          }}
+        />
+        {open && (
+          <ul className="options" role="listbox">
+            {options.map((o, i) => (
+              <li
+                key={`${o.label}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                className={i === active ? "active" : ""}
+                // mousedown + preventDefault keeps focus, so blur doesn't close the list first.
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pick(o);
+                }}
+              >
+                {o.label}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {error && <small className="err">{error}</small>}
+    </label>
+  );
+}
