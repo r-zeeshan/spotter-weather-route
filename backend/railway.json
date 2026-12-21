@@ -1,0 +1,8 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "deploy": {
+    "startCommand": "gunicorn config.wsgi:application --workers 1 --threads 8 --timeout 90 --bind 0.0.0.0:$PORT",
+    "healthcheckPath": "/api/health/",
+    "restartPolicyType": "ON_FAILURE"
+  }
+}
