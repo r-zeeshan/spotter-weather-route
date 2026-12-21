@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+staticfiles/
+node_modules/
+dist/
+.DS_Store
+.pytest_cache/
+
+# Assessment brief (not part of the submission)
+TASK.md
+docs/
