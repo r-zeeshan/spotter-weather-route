@@ -46,10 +46,11 @@ class GeocodeView(APIView):
 
     def get(self, request):
         q = request.query_params.get("q", "").strip()[:120]
-        if len(q) < 3:
+        if len(q) < 2:
             return Response([])
         try:
-            return Response(geocode(q))
+            # Place names don't change: let the browser reuse answers for a day.
+            return Response(geocode(q), headers={"Cache-Control": "public, max-age=86400"})
         except RoutingError as e:
             return Response({"detail": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
 

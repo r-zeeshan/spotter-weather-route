@@ -48,7 +48,7 @@ def geocode(text: str) -> list[dict]:
         return hit
     resp = requests.get(
         f"{GEOCODE_BASE}/autocomplete",
-        params={"text": text, "boundary.country": "US,CA", "layers": "locality,address,venue,county"},
+        params={"text": text, "boundary.country": "US,CA", "layers": "locality,address,venue,county", "size": 6},
         headers=_headers(),
         timeout=TIMEOUT,
     )

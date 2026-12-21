@@ -11,9 +11,21 @@ async function handle<T>(res: Response): Promise<T> {
   return body as T;
 }
 
+// Session cache: retyping or backspacing to an earlier query is instant.
+const geoCache = new Map<string, Place[]>();
+
+export function cachedGeocode(q: string): Place[] | undefined {
+  return geoCache.get(q.trim().toLowerCase());
+}
+
 export async function geocode(q: string, signal?: AbortSignal): Promise<Place[]> {
-  const res = await fetch(`${BASE}/api/geocode/?q=${encodeURIComponent(q)}`, { signal });
-  return handle<Place[]>(res);
+  const key = q.trim().toLowerCase();
+  const hit = geoCache.get(key);
+  if (hit) return hit;
+  const res = await fetch(`${BASE}/api/geocode/?q=${encodeURIComponent(key)}`, { signal });
+  const places = await handle<Place[]>(res);
+  geoCache.set(key, places);
+  return places;
 }
 
 export async function plan(req: PlanRequest): Promise<Plan> {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { geocode } from "../lib/api";
+import { cachedGeocode, geocode } from "../lib/api";
 import type { Place } from "../lib/types";
 
 interface Props {
@@ -8,7 +8,8 @@ interface Props {
   placeholder?: string;
 }
 
-const DEBOUNCE_MS = 250;
+const DEBOUNCE_MS = 120;
+const MIN_CHARS = 2;
 
 export default function PlaceInput({ label, onChange, placeholder }: Props) {
   const [text, setText] = useState("");
@@ -31,21 +32,27 @@ export default function PlaceInput({ label, onChange, placeholder }: Props) {
   const search = (q: string) => {
     clearTimeout(timer.current);
     inflight.current?.abort();
-    if (q.trim().length < 3) {
+    if (q.trim().length < MIN_CHARS) {
       setOptions([]);
       setOpen(false);
       return;
     }
+    const show = (r: Place[]) => {
+      setOptions(r);
+      setActive(0);
+      setOpen(r.length > 0);
+      setError(null);
+    };
+    const hit = cachedGeocode(q);
+    if (hit) return show(hit);
+    // Narrow what's already showing while the request for the longer query runs.
+    const needle = q.trim().toLowerCase();
+    setOptions((prev) => prev.filter((p) => p.label.toLowerCase().includes(needle)));
     timer.current = setTimeout(() => {
       const ctrl = new AbortController();
       inflight.current = ctrl;
       geocode(q, ctrl.signal)
-        .then((r) => {
-          setOptions(r);
-          setActive(0);
-          setOpen(r.length > 0);
-          setError(null);
-        })
+        .then(show)
         .catch((e) => {
           if (e.name !== "AbortError") setError(e.message);
         });
