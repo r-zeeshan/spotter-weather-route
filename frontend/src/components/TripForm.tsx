@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import type { Place, PlanRequest } from "../lib/types";
+import type { Place, PlanRequest, Scenario } from "../lib/types";
 import PlaceInput from "./PlaceInput";
 
 function localInputValue(d: Date): string {
@@ -14,6 +14,11 @@ const nextHour = () => {
   return d;
 };
 
+const SCENARIOS: [Scenario, string][] = [
+  ["live", "Live forecast"],
+  ["storm", "Demo storm"],
+];
+
 interface Props {
   loading: boolean;
   onSubmit: (req: PlanRequest) => void;
@@ -25,6 +30,7 @@ export default function TripForm({ loading, onSubmit }: Props) {
   const [departure, setDeparture] = useState(localInputValue(nextHour()));
   const [load, setLoad] = useState(35000);
   const [interval, setIntervalMi] = useState<10 | 25 | 50>(25);
+  const [scenario, setScenario] = useState<Scenario>("live");
 
   const ready = origin && dest && departure && load >= 0;
 
@@ -37,6 +43,7 @@ export default function TripForm({ loading, onSubmit }: Props) {
       departure: new Date(departure).toISOString(),
       load_lbs: load,
       interval_miles: interval,
+      scenario,
     });
   };
 
@@ -75,6 +82,23 @@ export default function TripForm({ loading, onSubmit }: Props) {
               onClick={() => setIntervalMi(v)}
             >
               {v} mi
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <span>Weather</span>
+        <div className="segmented" role="radiogroup">
+          {SCENARIOS.map(([v, label]) => (
+            <button
+              type="button"
+              key={v}
+              role="radio"
+              aria-checked={scenario === v}
+              className={scenario === v ? "on" : ""}
+              onClick={() => setScenario(v)}
+            >
+              {label}
             </button>
           ))}
         </div>

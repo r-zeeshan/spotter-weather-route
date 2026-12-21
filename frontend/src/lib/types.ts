@@ -50,11 +50,14 @@ export interface Plan {
   forecast_start: string;
   load_lbs: number;
   interval_miles: number;
+  scenario: Scenario;
   routes: Route[];
   recommended: number;
   reason: string;
   heatmap: { hours: number; points: HeatPoint[] };
 }
+
+export type Scenario = "live" | "storm";
 
 export interface PlanRequest {
   origin: Place;
@@ -62,4 +65,5 @@ export interface PlanRequest {
   departure: string;
   load_lbs: number;
   interval_miles: 10 | 25 | 50;
+  scenario: Scenario;
 }

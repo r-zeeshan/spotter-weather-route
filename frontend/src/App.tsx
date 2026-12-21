@@ -40,6 +40,9 @@ export default function App() {
         </header>
         <TripForm loading={loading} onSubmit={submit} />
         {error && <div className="error">{error}</div>}
+        {plan?.scenario === "storm" && (
+          <div className="demo-note">Demo storm: a synthetic storm is layered on the real forecast to show how risk changes the pick.</div>
+        )}
         {plan && <RouteList plan={plan} selected={selected} onSelect={setSelected} />}
         {!plan && !loading && (
           <p className="hint">Pick an origin and destination to compare routes. Click a checkpoint on the map for its forecast.</p>
@@ -54,7 +57,7 @@ export default function App() {
               {l}
             </span>
           ))}
-          <small>Route & checkpoints: risk at the truck's ETA. Heatmap: corridor risk at the slider hour.</small>
+          <small>Route & checkpoints: risk at the truck's ETA. Heatmap: corridor risk at the slider hour. Times in your time zone.</small>
         </div>
         {plan && <ForecastSlider plan={plan} hour={hour} onChange={onHour} />}
         {loading && <div className="loading">Fetching routes and forecasts…</div>}
