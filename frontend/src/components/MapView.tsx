@@ -56,7 +56,7 @@ function popupHtml(cp: Checkpoint, routeName: string): string {
         <tr><td>Snow</td><td>${esc(w.snow_in_hr)} in/hr</td><td>${RISK_LABELS[cp.risk.snow]}</td></tr>
         <tr><td>Temp</td><td>${esc(w.temp_f)}°F</td><td></td></tr>
       </table>
-      ${cp.risk.driver !== "none" ? `<small>Driven by ${esc(cp.risk.driver)}${cp.risk.driver === "wind" ? " (load rules applied)" : ""}</small>` : ""}
+      ${cp.risk.driver !== "none" ? `<small>Driven by ${esc(cp.risk.driver)}${cp.risk.driver === "wind" && cp.risk.load_escalated ? " (raised by the load rules)" : ""}</small>` : ""}
     </div>`;
 }
 
@@ -263,16 +263,22 @@ export default function MapView({ plan, selected, hour, onSelectRoute }: Props) 
     whenReady(fit);
   }, [plan]);
 
-  // Cheap per-frame update: one paint property + one point.
+  // Heatmap repaints only when the whole hour changes; the truck moves every frame.
+  const heatHour = Math.min(48, Math.floor(hour));
   useEffect(() => {
-    const m = map.current;
-    if (!m || !ready.current || !plan) return;
-    m.setPaintProperty("heat", "heatmap-weight", heatWeight(Math.min(48, Math.floor(hour))));
+    if (!plan) return;
+    whenReady((m) => m.setPaintProperty("heat", "heatmap-weight", heatWeight(heatHour)));
+  }, [heatHour, plan]);
+
+  useEffect(() => {
+    if (!plan) return;
     const sel = plan.routes.find((r) => r.id === selected) ?? plan.routes[0];
     const offset = (Date.parse(plan.forecast_start) - Date.parse(plan.departure)) / 3.6e6;
     const pos = truckPosition(sel, hour + offset);
-    (m.getSource("truck") as GeoJSONSource).setData(
-      pos ? { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: pos } } : EMPTY,
+    whenReady((m) =>
+      (m.getSource("truck") as GeoJSONSource).setData(
+        pos ? { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: pos } } : EMPTY,
+      ),
     );
   }, [hour, plan, selected]);
 

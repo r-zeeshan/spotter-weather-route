@@ -153,3 +153,34 @@ def test_storm_peaks_at_centre_and_leaves_far_points_alone():
     assert near["wind"][10] >= 55 and near["rain"][10] > 1.0  # No Travel at the core
     assert far == calm
     assert calm["wind"][10] == 5.0  # cached input not mutated
+
+
+def test_load_escalation_is_flagged_only_when_the_load_changed_the_level():
+    assert assess(Conditions(37, 0, 0), 45_000).load_escalated
+    assert not assess(Conditions(37, 0, 0), 35_000).load_escalated
+    assert not assess(Conditions(60, 0, 0), 45_000).load_escalated  # No Travel for any load
+
+
+def test_long_trips_stay_within_the_weather_lookup_budget():
+    from routing.services.weather import MAX_LOOKUPS, snap_points
+
+    coast_to_coast = [(34 + r * 2 + i * 0.02, -118 + i * 0.157) for r in range(3) for i in range(280)]
+    assert len(set(snap_points(coast_to_coast))) <= MAX_LOOKUPS
+    assert snap_points([(39.74, -104.99)]) == [(39.7, -105.0)]  # short trips keep the fine grid
+
+
+@pytest.mark.parametrize("path", ["geocode", "plan"])
+def test_upstream_timeout_is_a_clean_502(client, settings, path):
+    from unittest.mock import patch
+
+    import requests
+
+    settings.ORS_API_KEY = "test"
+    settings.SECURE_SSL_REDIRECT = False
+    body = {"origin": {"lat": 40, "lon": -100}, "destination": {"lat": 41, "lon": -90}, "departure": "2026-12-22T00:00Z", "load_lbs": 1}
+    with patch("requests.request", side_effect=requests.ReadTimeout):
+        if path == "geocode":
+            r = client.get("/api/geocode/?q=timeout-case")
+        else:
+            r = client.post("/api/plan/", body, content_type="application/json")
+    assert r.status_code == 502 and "not responding" in r.json()["detail"]

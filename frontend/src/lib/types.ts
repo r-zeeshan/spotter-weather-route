@@ -11,6 +11,7 @@ export interface RiskInfo {
   rain: number;
   snow: number;
   driver: "wind" | "rain" | "snow" | "none";
+  load_escalated: boolean;
 }
 
 export interface Checkpoint {

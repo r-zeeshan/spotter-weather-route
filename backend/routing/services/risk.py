@@ -84,6 +84,7 @@ class Assessment:
     rain: Risk
     snow: Risk
     driver: str  # which factor set the overall level
+    load_escalated: bool  # the load rules raised the wind level
 
     def as_dict(self) -> dict:
         return {
@@ -93,11 +94,13 @@ class Assessment:
             "rain": int(self.rain),
             "snow": int(self.snow),
             "driver": self.driver,
+            "load_escalated": self.load_escalated,
         }
 
 
 def assess(c: Conditions, load_lbs: float) -> Assessment:
-    wind = apply_load_rules(c.wind_mph, load_lbs, classify_wind(c.wind_mph))
+    base_wind = classify_wind(c.wind_mph)
+    wind = apply_load_rules(c.wind_mph, load_lbs, base_wind)
     rain = classify_rain(c.rain_in_hr)
     snow = classify_snow(c.snow_in_hr)
     overall = max(wind, rain, snow)
@@ -105,4 +108,4 @@ def assess(c: Conditions, load_lbs: float) -> Assessment:
         driver = "none"
     else:
         driver = max((("wind", wind), ("snow", snow), ("rain", rain)), key=lambda p: p[1])[0]
-    return Assessment(overall, wind, rain, snow, driver)
+    return Assessment(overall, wind, rain, snow, driver, load_escalated=wind > base_wind)
