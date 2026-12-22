@@ -29,9 +29,13 @@ export default function PlaceInput({ label, onChange, placeholder }: Props) {
     [],
   );
 
-  const search = (q: string) => {
+  const cancel = () => {
     clearTimeout(timer.current);
     inflight.current?.abort();
+  };
+
+  const search = (q: string) => {
+    cancel();
     if (q.trim().length < MIN_CHARS) {
       setOptions([]);
       setOpen(false);
@@ -48,6 +52,7 @@ export default function PlaceInput({ label, onChange, placeholder }: Props) {
     // Narrow what's already showing while the request for the longer query runs.
     const needle = q.trim().toLowerCase();
     setOptions((prev) => prev.filter((p) => p.label.toLowerCase().includes(needle)));
+    setActive(0);
     timer.current = setTimeout(() => {
       const ctrl = new AbortController();
       inflight.current = ctrl;
@@ -60,7 +65,7 @@ export default function PlaceInput({ label, onChange, placeholder }: Props) {
   };
 
   const pick = (p: Place) => {
-    clearTimeout(timer.current);
+    cancel(); // a late response must not reopen the list
     setText(p.label);
     setOpen(false);
     onChange(p);
@@ -80,7 +85,10 @@ export default function PlaceInput({ label, onChange, placeholder }: Props) {
             search(e.target.value);
           }}
           onFocus={() => options.length > 0 && setOpen(true)}
-          onBlur={() => setOpen(false)}
+          onBlur={() => {
+            cancel();
+            setOpen(false);
+          }}
           onKeyDown={(e) => {
             if (!open || !options.length) return;
             if (e.key === "ArrowDown") setActive((a) => Math.min(a + 1, options.length - 1));
@@ -91,7 +99,7 @@ export default function PlaceInput({ label, onChange, placeholder }: Props) {
             e.preventDefault();
           }}
         />
-        {open && (
+        {open && options.length > 0 && (
           <ul className="options" role="listbox">
             {options.map((o, i) => (
               <li
