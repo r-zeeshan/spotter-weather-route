@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from .services.ors import RoutingError, geocode
 from .services.planner import build_plan
-from .services.weather import WeatherError
+from .services.weather import ForecastRangeError, WeatherError
 
 PLAN_CACHE_SECONDS = 10 * 60  # forecasts refresh hourly; 10 min keeps plans fresh
 
@@ -77,6 +77,8 @@ class PlanView(APIView):
 
         try:
             plan = build_plan(v["origin"], v["destination"], v["departure"], v["load_lbs"], float(v["interval_miles"]), v["scenario"])
+        except ForecastRangeError as e:
+            return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except (RoutingError, WeatherError) as e:
             return Response({"detail": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
         cache.set(key, plan, PLAN_CACHE_SECONDS)

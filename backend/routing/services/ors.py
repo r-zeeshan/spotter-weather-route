@@ -42,15 +42,21 @@ def _headers() -> dict:
     return {"Authorization": key, "Content-Type": "application/json"}
 
 
+def _request(method: str, url: str, **kwargs) -> requests.Response:
+    try:
+        return requests.request(method, url, headers=_headers(), timeout=TIMEOUT, **kwargs)
+    except requests.RequestException as e:
+        raise RoutingError("The routing service is not responding. Please try again.") from e
+
+
 def geocode(text: str) -> list[dict]:
     key = f"geo:{text.lower().strip()}"
     if (hit := cache.get(key)) is not None:
         return hit
-    resp = requests.get(
+    resp = _request(
+        "GET",
         f"{GEOCODE_BASE}/autocomplete",
         params={"text": text, "boundary.country": "US,CA", "layers": "locality,address,venue,county", "size": 6},
-        headers=_headers(),
-        timeout=TIMEOUT,
     )
     if resp.status_code != 200:
         raise RoutingError(f"Geocoding failed ({resp.status_code}).")
@@ -82,7 +88,7 @@ def _directions(points: list[LonLat], load_lbs: float, alternatives: bool) -> li
     body["radiuses"] = [SNAP_M] + [-1] * (len(points) - 2) + [SNAP_M]
     if alternatives:
         body["alternative_routes"] = {"target_count": 3, "weight_factor": 1.6, "share_factor": 0.6}
-    resp = requests.post(f"{ROUTING_BASE}/v2/directions/driving-hgv/geojson", json=body, headers=_headers(), timeout=TIMEOUT)
+    resp = _request("POST", f"{ROUTING_BASE}/v2/directions/driving-hgv/geojson", json=body)
     if resp.status_code != 200:
         try:
             msg = resp.json()["error"]["message"]
