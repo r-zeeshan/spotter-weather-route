@@ -5,8 +5,9 @@ export const ROUTE_COLORS = ["#1c7ed6", "#0ca678", "#ae3ec9"];
 export const riskColor = (level: number) => RISK_COLORS[Math.max(0, Math.min(4, level))];
 
 export function fmtDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.round((seconds % 3600) / 60);
+  const total = Math.round(seconds / 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
   return h ? `${h}h ${m}m` : `${m}m`;
 }
 

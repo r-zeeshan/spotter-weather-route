@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { RISK_LABELS, ROUTE_COLORS, fmtDuration, fmtTime, riskColor } from "../lib/risk";
 import type { Plan } from "../lib/types";
 
@@ -13,7 +14,7 @@ interface Props {
   onSelect: (id: number) => void;
 }
 
-export default function RouteList({ plan, selected, onSelect }: Props) {
+function RouteList({ plan, selected, onSelect }: Props) {
   const routes = [...plan.routes].sort((a, b) => a.rank - b.rank);
   return (
     <div className="routes">
@@ -85,3 +86,6 @@ export default function RouteList({ plan, selected, onSelect }: Props) {
     </div>
   );
 }
+
+// Playback re-renders the app every frame; the cards only change with the plan or selection.
+export default memo(RouteList);

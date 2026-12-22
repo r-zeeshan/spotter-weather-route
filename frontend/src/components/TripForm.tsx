@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { memo, useState, type FormEvent } from "react";
 import type { Place, PlanRequest, Scenario } from "../lib/types";
 import PlaceInput from "./PlaceInput";
 
@@ -24,7 +24,7 @@ interface Props {
   onSubmit: (req: PlanRequest) => void;
 }
 
-export default function TripForm({ loading, onSubmit }: Props) {
+function TripForm({ loading, onSubmit }: Props) {
   const [origin, setOrigin] = useState<Place | null>(null);
   const [dest, setDest] = useState<Place | null>(null);
   const [departure, setDeparture] = useState(localInputValue(nextHour()));
@@ -109,3 +109,5 @@ export default function TripForm({ loading, onSubmit }: Props) {
     </form>
   );
 }
+
+export default memo(TripForm);

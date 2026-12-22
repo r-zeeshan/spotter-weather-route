@@ -14,7 +14,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const submit = async (req: PlanRequest) => {
+  const submit = useCallback(async (req: PlanRequest) => {
     setLoading(true);
     setError(null);
     try {
@@ -27,9 +27,7 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const onHour = useCallback((h: number) => setHour(h), []);
+  }, []);
 
   return (
     <div className="app">
@@ -59,7 +57,7 @@ export default function App() {
           ))}
           <small>Route & checkpoints: risk at the truck's ETA. Heatmap: corridor risk at the slider hour. Times in your time zone.</small>
         </div>
-        {plan && <ForecastSlider plan={plan} hour={hour} onChange={onHour} />}
+        {plan && <ForecastSlider plan={plan} hour={hour} onChange={setHour} />}
         {loading && <div className="loading">Fetching routes and forecasts…</div>}
       </main>
     </div>

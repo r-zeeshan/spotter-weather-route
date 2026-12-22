@@ -18,6 +18,14 @@ function cumulative(coords: LngLat[]): number[] {
   return out;
 }
 
+// The truck moves every animation frame; measure each route's line only once.
+const cumCache = new WeakMap<Route, number[]>();
+function routeMiles(route: Route): number[] {
+  let cum = cumCache.get(route);
+  if (!cum) cumCache.set(route, (cum = cumulative(route.geometry)));
+  return cum;
+}
+
 function pointAt(coords: LngLat[], cum: number[], mile: number): LngLat {
   let k = 0;
   while (k < cum.length - 2 && cum[k + 1] < mile) k++;
@@ -30,7 +38,7 @@ function pointAt(coords: LngLat[], cum: number[], mile: number): LngLat {
 /** Split a route's line at its checkpoints; each piece carries that checkpoint's risk. */
 export function riskSegments(route: Route): GeoJSON.FeatureCollection {
   const coords = route.geometry;
-  const cum = cumulative(coords);
+  const cum = routeMiles(route);
   const features: GeoJSON.Feature[] = [];
   const cps = route.checkpoints;
   for (let i = 0; i < cps.length - 1; i++) {
@@ -59,8 +67,7 @@ export function truckPosition(route: Route, hours: number): LngLat | null {
   const span = b.hours_from_departure - a.hours_from_departure || 1;
   const f = (hours - a.hours_from_departure) / span;
   const mile = a.mile + (b.mile - a.mile) * f;
-  const coords = route.geometry;
-  return pointAt(coords, cumulative(coords), mile);
+  return pointAt(route.geometry, routeMiles(route), mile);
 }
 
 export function bounds(routes: Route[]): [LngLat, LngLat] {
